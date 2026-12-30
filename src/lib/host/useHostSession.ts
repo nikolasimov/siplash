@@ -8,13 +8,18 @@ import {
   installBeforeUnloadGuard,
   requestWakeLock,
 } from './HostSession'
+import type { Side } from '../engine/types'
 
 export interface UseHostSessionResult {
   session: HostSession | null
   hostView: ReturnType<HostSession['getHostView']>
+  hostPlayerView: ReturnType<HostSession['getHostPlayerView']>
   ready: boolean
   locked: boolean
   error: string | null
+  joinAsPlayer: (name: string) => boolean
+  submitPlayerAnswer: (promptId: string, text: string) => boolean
+  voteAsPlayer: (battleId: string, choice: Side) => boolean
   startGame: () => boolean
   finishAnsweringNow: () => boolean
   skipReveal: () => boolean
@@ -31,8 +36,9 @@ export function useHostSession(options: HostSessionOptions = {}): UseHostSession
   const snapshotRef = useRef<{
     session: HostSession | null
     hostView: ReturnType<HostSession['getHostView']>
+    hostPlayerView: ReturnType<HostSession['getHostPlayerView']>
     ready: boolean
-  }>({ session: null, hostView: null, ready: false })
+  }>({ session: null, hostView: null, hostPlayerView: null, ready: false })
   const [locked, setLocked] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -97,17 +103,19 @@ export function useHostSession(options: HostSessionOptions = {}): UseHostSession
     session?.subscribe(listener) ?? (() => undefined)
   const getSnapshot = () => {
     const hostView = session?.getHostView() ?? null
+    const hostPlayerView = session?.getHostPlayerView() ?? null
     const ready = Boolean(session?.ready)
     const previous = snapshotRef.current
     if (
       previous.session === session
       && previous.hostView === hostView
+      && previous.hostPlayerView === hostPlayerView
       && previous.ready === ready
     ) {
       return previous
     }
 
-    const snapshot = { session, hostView, ready }
+    const snapshot = { session, hostView, hostPlayerView, ready }
     snapshotRef.current = snapshot
     return snapshot
   }
@@ -116,9 +124,13 @@ export function useHostSession(options: HostSessionOptions = {}): UseHostSession
   return {
     session,
     hostView: snapshot.hostView,
+    hostPlayerView: snapshot.hostPlayerView,
     ready: snapshot.ready,
     locked,
     error: error ?? session?.error ?? null,
+    joinAsPlayer: name => session?.joinAsPlayer(name) ?? false,
+    submitPlayerAnswer: (promptId, text) => session?.submitPlayerAnswer(promptId, text) ?? false,
+    voteAsPlayer: (battleId, choice) => session?.voteAsPlayer(battleId, choice) ?? false,
     startGame: () => session?.startGame() ?? false,
     finishAnsweringNow: () => session?.finishAnsweringNow() ?? false,
     skipReveal: () => session?.skipReveal() ?? false,

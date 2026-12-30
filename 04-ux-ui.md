@@ -65,6 +65,11 @@ with a name, icon shape, or text label.
 The host stage can be projected. Use very large type and generous spacing. The player UI
 must never assume a wide viewport.
 
+Battle presentation should read like a live comedy showdown: a paper-like prompt card,
+two contrasting answer placards, and a bold VS mark on the host stage. On phones, keep the
+prompt above two full-width answer choices with a clear selected state and a thumb-reachable
+vote button; respect safe-area insets and never require horizontal scrolling.
+
 ## 2. Global behavior
 
 - The player route is `/join?room=<full-room-id>`.
@@ -247,6 +252,9 @@ Content:
 - Two side-by-side (or stacked on narrow stage) answer cards:
   - label **A** / **B**
   - answer text, or "No answer submitted" for a forfeit
+- Use contrasting color bands and a central VS mark to make the two choices distinct at a
+  glance. Stack the cards and keep the prompt, timer, and vote progress readable on narrow
+  host screens.
 - Timer: 20 seconds.
 - Vote progress: "4 of 6 votes in." Do not show vote counts.
 - Host reminder: "Players are voting on their phones."
@@ -415,6 +423,8 @@ If the player is **not an author**:
   - The player can change selection before locking.
   - On lock, send the vote; disable both cards; show "Vote locked."
   - If the send fails, keep the selection and show "Couldn't send. Try again." with a retry.
+- Keep each answer card comfortably tappable at phone widths. If the lock button sticks to
+  the bottom while scrolling, leave room for the phone's safe area and browser keyboard.
 - This two-step interaction prevents accidental taps in a fast party game.
 
 If the player **is an author**:

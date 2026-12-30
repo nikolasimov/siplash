@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { addPlayer, createLobbyState } from '../engine/engine'
+import {
+  addPlayer,
+  advanceReveal,
+  createLobbyState,
+  finishBattle,
+  submitAnswer,
+} from '../engine/engine'
 import { joinHostRoom } from '../transport/trystero'
 import { HostSession } from './HostSession'
 
@@ -72,6 +78,64 @@ describe('HostSession host view snapshots', () => {
     })
     expect(session.getHostView()).not.toBe(initial)
     expect(session.getHostView()).toBe(session.getHostView())
+  })
+})
+
+describe('HostSession local player seat', () => {
+  it('lets the host join the roster and submit answers from the host screen', async () => {
+    const { session } = createConnectedSession()
+    await session.connect()
+    addPlayer(session.state!, { userId: 'player-one', name: 'Dana', now: 1 })
+    addPlayer(session.state!, { userId: 'player-two', name: 'Alex', now: 2 })
+
+    expect(session.joinAsPlayer('Host')).toBe(true)
+    expect(session.getHostPlayerView()?.you.name).toBe('Host')
+    expect(session.getHostView()?.lobby?.connectedCount).toBe(3)
+    expect(session.startGame()).toBe(true)
+
+    const prompt = session.getHostPlayerView()?.answering?.prompts[0]
+    expect(prompt).toBeDefined()
+    if (!prompt) throw new Error('Host player was not assigned a prompt')
+    expect(session.submitPlayerAnswer(prompt.promptId, 'A host answer')).toBe(true)
+    expect(session.getHostPlayerView()?.answering?.prompts[0]?.submitted).toBe(true)
+
+    const hostPlayerId = session.getHostPlayerView()?.selfId
+    if (!hostPlayerId) throw new Error('Host player seat was not created')
+    let now = Date.now()
+    for (const playerId of session.state!.order) {
+      const prompts = Object.values(session.state!.answers)
+        .filter(answer => answer.authorId === playerId && answer.submittedAt === null)
+      for (const assigned of prompts) {
+        if (playerId === hostPlayerId) {
+          expect(session.submitPlayerAnswer(assigned.promptId, `Host ${assigned.promptId}`)).toBe(true)
+        } else {
+          submitAnswer(session.state!, {
+            userId: playerId,
+            promptId: assigned.promptId,
+            rawText: `Answer ${assigned.promptId}`,
+            now: now++,
+          })
+        }
+      }
+    }
+
+    let hostVoteBattleId: string | null = null
+    while (session.state!.phase === 'battle_vote' && !hostVoteBattleId) {
+      const battleId = session.state!.battleOrder[session.state!.battleIndex]
+      const battle = session.state!.battles[battleId]
+      if (battle.authorIds.A !== hostPlayerId && battle.authorIds.B !== hostPlayerId) {
+        hostVoteBattleId = battleId
+      } else {
+        finishBattle(session.state!, now++)
+        advanceReveal(session.state!, now++)
+      }
+    }
+    expect(hostVoteBattleId).not.toBeNull()
+    if (!hostVoteBattleId) throw new Error('Host player was never eligible to vote')
+    expect(session.voteAsPlayer(hostVoteBattleId, 'A')).toBe(true)
+    expect(session.state!.battles[hostVoteBattleId].votes[hostPlayerId]).toBe('A')
+
+    await session.disconnect()
   })
 })
 

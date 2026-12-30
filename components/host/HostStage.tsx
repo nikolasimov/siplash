@@ -1,12 +1,13 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useHostSession } from "@/src/lib/host/useHostSession";
-import { PLAYER_COLORS } from "@/src/lib/engine/constants";
+import { MAX_PLAYERS, NAME_MAX_CHARS, NAME_MIN_CHARS, PLAYER_COLORS } from "@/src/lib/engine/constants";
 import type { PublicPlayer } from "@/src/lib/engine/types";
 import { DrinkCharacter } from "@/components/player/DrinkCharacter";
+import { HostPlayerControls } from "./HostPlayerControls";
 
 function Timer({ endsAt }: { endsAt: number | null }) {
   const [now, setNow] = useState<number | null>(null);
@@ -103,6 +104,8 @@ export function HostStage() {
   const [dialog, setDialog] = useState<"finish" | "end" | "how" | null>(null);
   const [finishRound, setFinishRound] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [playerName, setPlayerName] = useState("Host");
+  const [playerJoinError, setPlayerJoinError] = useState("");
 
   if (host.locked) {
     return (
@@ -138,6 +141,28 @@ export function HostStage() {
     await navigator.clipboard?.writeText(invite);
     setCopied(true);
   };
+  const joinAsPlayer = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = playerName.trim();
+    const nameLength = [...name].length;
+    if (nameLength < NAME_MIN_CHARS || nameLength > NAME_MAX_CHARS) {
+      setPlayerJoinError("Name must contain 2–20 characters.");
+      return;
+    }
+    if (view.players.length >= MAX_PLAYERS) {
+      setPlayerJoinError("This room is full.");
+      return;
+    }
+    if (view.players.some(player => player.name.toLowerCase() === name.toLowerCase())) {
+      setPlayerJoinError("That name is already taken.");
+      return;
+    }
+    if (!host.joinAsPlayer(name)) {
+      setPlayerJoinError("Could not join as a player. Try again.");
+      return;
+    }
+    setPlayerJoinError("");
+  };
 
   if (view.phase === "lobby") {
     const connected = view.lobby?.connectedCount ?? 0;
@@ -152,13 +177,34 @@ export function HostStage() {
             <Roster players={view.players} />
             <button className="how-link" onClick={() => setDialog("how")}>How it works</button>
           </div>
+          {host.hostPlayerView && (
+            <HostPlayerControls
+              view={host.hostPlayerView}
+              submitAnswer={host.submitPlayerAnswer}
+              vote={host.voteAsPlayer}
+            />
+          )}
         </section>
         <aside className="qr-panel">
           <h2>Scan to join</h2>
           <div className="qr"><QRCodeSVG value={invite} size={220} bgColor="#FFFFFF" fgColor="#0B0B0F" level="M" /></div>
           <input readOnly value={invite} aria-label="Invite link" onFocus={event => event.target.select()} />
           <button className="button acid" onClick={copyInvite}>{copied ? "Copied!" : "Copy link"}</button>
-          <p className="reminder">You&apos;re the host, not a player. Keep this tab open.</p>
+          {host.hostPlayerView ? (
+            <p className="reminder">You&apos;re playing as {host.hostPlayerView.you.name}. Keep this tab open to host.</p>
+          ) : (
+            <form className="host-join-form" onSubmit={joinAsPlayer}>
+              <label htmlFor="host-player-name">Want to play too? Choose your name</label>
+              <input
+                id="host-player-name"
+                maxLength={NAME_MAX_CHARS}
+                value={playerName}
+                onChange={event => { setPlayerName(event.target.value); setPlayerJoinError(""); }}
+              />
+              {playerJoinError && <p className="inline-error" role="alert">{playerJoinError}</p>}
+              <button className="button primary" type="submit">Join as a player</button>
+            </form>
+          )}
           {localhostInvite && <p className="local-invite-warning">This local QR only opens on this computer. For phone play, deploy and use the HTTPS invite; LAN HTTP is not reliable for WebRTC.</p>}
         </aside>
         <footer className="host-footer">
@@ -189,6 +235,13 @@ export function HostStage() {
             <span style={{ width: `${progress}%` }} />
           </div>
           <p className="answer-note">Write two endings for every prompt.</p>
+          {host.hostPlayerView && (
+            <HostPlayerControls
+              view={host.hostPlayerView}
+              submitAnswer={host.submitPlayerAnswer}
+              vote={host.voteAsPlayer}
+            />
+          )}
         </section>
         <button className="button secondary" onClick={() => { setFinishRound(view.round); setDialog("finish"); }}>Finish answering now</button>
         {dialog === "finish" && finishRound === view.round && <Dialog title="Finish answering now?" body="Anyone who hasn't submitted will get a no-answer forfeit. This can't be undone." cancel="Keep waiting" confirm="Finish answers" onCancel={() => setDialog(null)} onConfirm={() => { setDialog(null); host.finishAnsweringNow(); }} />}
@@ -199,12 +252,51 @@ export function HostStage() {
   if (view.phase === "battle_vote" && view.battleVote) {
     const b = view.battleVote;
     return (
-      <main className="host-stage phase-stage">
-        <header className="phase-header"><span>Battle {b.index} of {b.count}</span><Timer endsAt={view.phaseEndsAt} /></header>
-        <h1 className="battle-heading">Which one is funnier?</h1>
-        <Prompt prompt={b.promptText} />
-        <div className="battle-grid">{b.options.map(option => <article className="answer-card" key={option.side}><b>{option.side}</b><p>{option.text}</p></article>)}</div>
-        <p className="vote-progress">{b.votesCast} of {b.eligibleVoters} votes in</p>
+      <main className="host-stage phase-stage battle-stage">
+        <header className="phase-header battle-phase-header">
+          <div className="battle-phase-label">
+            <span>Round {view.round} · {["", "Warm-Up", "Spicy", "No Filter"][view.round]}</span>
+            <strong>Battle {b.index} of {b.count}</strong>
+          </div>
+          <Timer endsAt={view.phaseEndsAt} />
+        </header>
+        <h1 className="battle-stage-heading">Which one gets the laugh?</h1>
+        <section className="battle-prompt-board">
+          <span className="battle-prompt-kicker">Finish the sentence</span>
+          <Prompt prompt={b.promptText} />
+        </section>
+        <section className="battle-versus-layout" aria-label="Choose the funnier answer">
+          {b.options.map(option => (
+            <article className={`answer-card battle-answer battle-answer-${option.side.toLowerCase()}`} key={option.side}>
+              <span className="battle-answer-tag">Answer {option.side}</span>
+              <p>{option.text}</p>
+            </article>
+          ))}
+          <div className="versus-burst" aria-hidden="true"><span>VS</span></div>
+        </section>
+        <footer className="battle-vote-footer">
+          <div className="battle-vote-copy">
+            <strong>{b.votesCast} of {b.eligibleVoters} votes in</strong>
+            <span>Players are casting their votes</span>
+          </div>
+          <div
+            className="battle-vote-meter"
+            role="progressbar"
+            aria-label="Votes received"
+            aria-valuemin={0}
+            aria-valuemax={b.eligibleVoters}
+            aria-valuenow={b.votesCast}
+          >
+            <span style={{ width: `${b.eligibleVoters ? b.votesCast / b.eligibleVoters * 100 : 0}%` }} />
+          </div>
+        </footer>
+        {host.hostPlayerView && (
+          <HostPlayerControls
+            view={host.hostPlayerView}
+            submitAnswer={host.submitPlayerAnswer}
+            vote={host.voteAsPlayer}
+          />
+        )}
       </main>
     );
   }
@@ -212,18 +304,47 @@ export function HostStage() {
   if (view.phase === "battle_reveal" && view.battleReveal) {
     const b = view.battleReveal;
     return (
-      <main className="host-stage phase-stage">
-        <header className="phase-header"><span>Battle {b.index} of {b.count}</span><Timer endsAt={view.phaseEndsAt} /></header>
-        <h1 className="battle-heading">{b.winner === "tie" ? "Dead even." : "The room has spoken."}</h1>
-        <Prompt prompt={b.promptText} />
-        <div className="battle-grid">{b.options.map(option => (
-          <article className="answer-card reveal-card" key={option.side}>
-            <b>{option.side}</b><p>{option.text}</p>
-            <strong>{option.authorName}</strong>
-            <div className="point-chips"><span>{option.votes} votes · {option.votePoints} pts</span>{b.winner === option.side && <span className="winner">+200</span>}{b.winner === "tie" && <span>TIE</span>}</div>
-          </article>
-        ))}</div>
-        <button className="button acid" onClick={host.skipReveal}>Next</button>
+      <main className="host-stage phase-stage battle-stage reveal-stage">
+        <header className="phase-header battle-phase-header">
+          <div className="battle-phase-label">
+            <span>Round {view.round} · {["", "Warm-Up", "Spicy", "No Filter"][view.round]}</span>
+            <strong>Battle {b.index} of {b.count}</strong>
+          </div>
+          <Timer endsAt={view.phaseEndsAt} />
+        </header>
+        <h1 className="battle-stage-heading">{b.winner === "tie" ? "Dead even." : "The room has spoken."}</h1>
+        <section className="battle-prompt-board">
+          <span className="battle-prompt-kicker">{b.winner === "tie" ? "The room couldn't decide" : "The room has spoken"}</span>
+          <Prompt prompt={b.promptText} />
+        </section>
+        <section className="battle-versus-layout" aria-label="Battle results">
+          {b.options.map(option => (
+            <article
+              className={`answer-card battle-answer battle-answer-${option.side.toLowerCase()} ${b.winner === option.side ? "battle-answer-winner" : ""}`}
+              key={option.side}
+            >
+              <span className="battle-answer-tag">Answer {option.side}</span>
+              <p>{option.text}</p>
+              <strong className="battle-author">{option.authorName}</strong>
+              <div className="point-chips">
+                <span>{option.votes} votes · {option.votePoints} pts</span>
+                {b.winner === option.side && <span className="winner">+200</span>}
+                {b.winner === "tie" && <span>Tie</span>}
+              </div>
+            </article>
+          ))}
+          <div className="versus-burst" aria-hidden="true"><span>{b.winner === "tie" ? "TIE" : "VS"}</span></div>
+        </section>
+        <button className="button acid reveal-next" onClick={host.skipReveal}>
+          {b.index < b.count ? "Next battle" : "Round results"}
+        </button>
+        {host.hostPlayerView && (
+          <HostPlayerControls
+            view={host.hostPlayerView}
+            submitAnswer={host.submitPlayerAnswer}
+            vote={host.voteAsPlayer}
+          />
+        )}
       </main>
     );
   }
@@ -246,6 +367,13 @@ export function HostStage() {
         </div>
         <p className="safe-line"><b>Safe:</b> {safePlayers.length ? safePlayers.map(player => player.name).join(", ") : "No one this round."}</p>
         <button className="button primary" onClick={host.advanceRound}>{r.nextLabel}</button>
+        {host.hostPlayerView && (
+          <HostPlayerControls
+            view={host.hostPlayerView}
+            submitAnswer={host.submitPlayerAnswer}
+            vote={host.voteAsPlayer}
+          />
+        )}
       </main>
     );
   }
@@ -262,6 +390,13 @@ export function HostStage() {
         <Scoreboard players={g.standings} />
         <div className="game-actions"><button className="button primary" onClick={host.playAgain}>Play again</button><button className="button quiet" onClick={() => setDialog("end")}>End room</button></div>
         <p className="safety-note">Shot, sip, or skip. Thanks for playing.</p>
+        {host.hostPlayerView && (
+          <HostPlayerControls
+            view={host.hostPlayerView}
+            submitAnswer={host.submitPlayerAnswer}
+            vote={host.voteAsPlayer}
+          />
+        )}
         {dialog === "end" && <Dialog title="End this room?" body="Leave the room and return home." cancel="Keep playing" confirm="End room" onCancel={() => setDialog(null)} onConfirm={() => { void host.endRoom(); router.push("/"); }} />}
       </main>
     );

@@ -15,7 +15,7 @@ import {
 } from '../engine/engine'
 import { toHostView, toPlayerView } from '../engine/views'
 import { DEFAULT_DRINK_AVATAR } from '../avatars'
-import type { HostView, RoomState } from '../engine/types'
+import type { HostView, PlayerView, RoomState, Side } from '../engine/types'
 import {
   HostMessage,
   PlayerMessage,
@@ -47,6 +47,9 @@ export class HostSession {
   private tickMs: number
   private hostViewCache: HostView | null = null
   private hostViewCacheRevision = -1
+  private hostPlayerViewCache: PlayerView | null = null
+  private hostPlayerViewCacheRevision = -1
+  private hostPlayerId: string | null = null
 
   state: RoomState | null = null
   hostId: string | null = null
@@ -77,6 +80,56 @@ export class HostSession {
       this.hostViewCacheRevision = this.state.revision
     }
     return this.hostViewCache
+  }
+
+  getHostPlayerView(): PlayerView | null {
+    if (!this.state || !this.hostPlayerId || !this.state.players[this.hostPlayerId]) return null
+    if (!this.hostPlayerViewCache || this.hostPlayerViewCacheRevision !== this.state.revision) {
+      this.hostPlayerViewCache = toPlayerView(this.state, this.hostPlayerId, Date.now())
+      this.hostPlayerViewCacheRevision = this.state.revision
+    }
+    return this.hostPlayerViewCache
+  }
+
+  joinAsPlayer(name: string): boolean {
+    if (!this.state || !this.hostId || this.hostPlayerId) return false
+    const playerId = `host-player:${this.hostId}`
+    try {
+      addPlayer(this.state, {
+        userId: playerId,
+        name,
+        now: Date.now(),
+        avatarId: DEFAULT_DRINK_AVATAR,
+      })
+      this.hostPlayerId = playerId
+      this.notify()
+      void this.publish()
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  submitPlayerAnswer(promptId: string, text: string): boolean {
+    return this.applyHostPlayerMessage({ type: 'submit_answer', promptId, text })
+  }
+
+  voteAsPlayer(battleId: string, choice: Side): boolean {
+    return this.applyHostPlayerMessage({ type: 'vote', battleId, choice })
+  }
+
+  private applyHostPlayerMessage(
+    message: Exclude<PlayerMessage, { type: 'hello' }>,
+  ): boolean {
+    if (!this.state || !this.hostPlayerId) return false
+    try {
+      applyPlayerMessage(this.state, this.hostPlayerId, message, Date.now(), this.rng)
+      this.notify()
+      void this.publish()
+      return true
+    } catch {
+      return false
+    }
   }
 
   async connect(): Promise<void> {
@@ -324,7 +377,9 @@ export class HostSession {
     if (!this.state) return
     await Promise.all(
       this.state.order
-        .filter(userId => this.state?.players[userId]?.connected)
+        .filter(userId =>
+          userId !== this.hostPlayerId && this.state?.players[userId]?.connected,
+        )
         .map(userId => this.publishToUser(userId)),
     )
   }

@@ -188,7 +188,7 @@ export function JoinClient() {
     const rejectionCopy: Record<string, string> = {
       in_progress: "This game already started. Ask the host to start a new one.",
       room_full: "This room is full.",
-      host_cannot_play: "You're hosting this room in this browser. Open the invite on another device to play.",
+      host_cannot_play: "Use the host screen's player controls to play from this browser.",
     };
     return <main className="player-shell missing-invite"><div className="brand">SIPLASH</div><h1>{roomState.rejection.code === "in_progress" ? "The game already started." : "Couldn't join."}</h1><p>{rejectionCopy[roomState.rejection.code] ?? roomState.rejection.message}</p><button className="button primary" onClick={() => { setRoomId(null); setName(""); }}>Try again</button></main>;
   }
@@ -261,17 +261,51 @@ export function JoinClient() {
     const activeSelection = battleId === battle.battleId ? selection : null;
     const parts = battle.promptText.split("{blank}");
     return (
-      <main className="player-shell game-player vote-player">
-        <header className="phone-header"><span>Battle {battle.index} of {battle.count}</span><PlayerTimer endsAt={view.phaseEndsAt} offset={roomState.clockOffset} /></header>
-        <h1 className="phone-phase">Pick the funnier one.</h1>
-        <div className="prompt-copy phone-prompt">{parts[0]}<span>________</span>{parts[1]}</div>
+      <main className="player-shell game-player vote-player mobile-arena">
+        <header className="phone-header mobile-arena-header">
+          <span className="mobile-phase-tag">
+            <span>Round {view.round} · {["", "Warm-Up", "Spicy", "No Filter"][view.round]}</span>
+            <b>Battle {battle.index} of {battle.count}</b>
+          </span>
+          <PlayerTimer endsAt={view.phaseEndsAt} offset={roomState.clockOffset} />
+        </header>
+        <h1 className="phone-phase mobile-battle-title">Pick the funnier one.</h1>
+        <section className="mobile-prompt-board" aria-label="The prompt">
+          <span>Finish this</span>
+          <div className="prompt-copy phone-prompt mobile-prompt-copy">{parts[0]}<i aria-label="blank">________</i>{parts[1]}</div>
+        </section>
+        <p className="mobile-choice-hint">Choose one answer</p>
         {battle.canVote ? (
           <>
-            <section className="vote-options">{battle.options.map(option => <button key={option.side} className={`vote-card ${activeSelection === option.side ? "selected" : ""}`} onClick={() => { setBattleId(battle.battleId); setSelection(option.side); }}><b>{option.side}</b><p>{option.text}</p></button>)}</section>
-            <div className="sticky-action"><button className="button primary" disabled={!activeSelection || voteBusy} onClick={async () => { if (!activeSelection) return; setBattleId(battle.battleId); setVoteBusy(true); await roomState.vote(battle.battleId, activeSelection); setVoteBusy(false); }}>{voteBusy ? "Locking..." : "Lock it in"}</button></div>
+            <section className="vote-options mobile-battle-options" aria-label="Answer choices">
+              {battle.options.map(option => (
+                <button
+                  key={option.side}
+                  type="button"
+                  aria-pressed={activeSelection === option.side}
+                  aria-label={`Choose answer ${option.side}: ${option.text}`}
+                  className={`vote-card mobile-answer-card mobile-answer-${option.side.toLowerCase()} ${activeSelection === option.side ? "selected" : ""}`}
+                  disabled={voteBusy}
+                  onClick={() => { setBattleId(battle.battleId); setSelection(option.side); }}
+                >
+                  <span className="mobile-answer-label"><b>{option.side}</b><strong>Answer {option.side}</strong></span>
+                  <span className="mobile-answer-text">{option.text}</span>
+                  <span className="mobile-answer-select">{activeSelection === option.side ? "Selected" : "Tap to choose"}</span>
+                </button>
+              ))}
+            </section>
+            <div className="sticky-action mobile-vote-action">
+              <button className="button primary" disabled={!activeSelection || voteBusy} onClick={async () => { if (!activeSelection) return; setBattleId(battle.battleId); setVoteBusy(true); await roomState.vote(battle.battleId, activeSelection); setVoteBusy(false); }}>
+                {voteBusy ? "Locking..." : activeSelection ? `Lock in answer ${activeSelection}` : "Choose an answer"}
+              </button>
+            </div>
           </>
-        ) : lockedVote ? <div className="waiting-banner">Vote locked in: {lockedVote}</div> : <div className="waiting-banner">You&apos;re an author in this battle. Sit this one out.</div>}
-        <p className="vote-count">{battle.votesCast} of {battle.eligibleVoters} votes in</p>
+        ) : lockedVote ? (
+          <div className="waiting-banner mobile-vote-locked" role="status">Vote locked in: Answer {lockedVote}. Waiting for the room.</div>
+        ) : (
+          <div className="waiting-banner mobile-vote-locked" role="status">You&apos;re in this battle. Sit tight — no self-votes.</div>
+        )}
+        <p className="vote-count mobile-vote-count">{battle.votesCast} of {battle.eligibleVoters} votes in</p>
         {roomState.localError && <p className="inline-error" role="alert">{roomState.localError}</p>}
       </main>
     );
@@ -281,12 +315,30 @@ export function JoinClient() {
     const reveal = view.battleReveal;
     const parts = reveal.promptText.split("{blank}");
     return (
-      <main className="player-shell game-player reveal-player">
-        <header className="phone-header"><span>Battle {reveal.index} of {reveal.count}</span><PlayerTimer endsAt={view.phaseEndsAt} offset={roomState.clockOffset} /></header>
-        <h1 className="phone-phase">{reveal.winner === "tie" ? "Dead even." : "The room has spoken."}</h1>
-        <div className="prompt-copy phone-prompt">{parts[0]}<span>________</span>{parts[1]}</div>
-        <section className="reveal-options">{reveal.options.map(option => <article key={option.side} className={option.isYours ? "mine" : ""}><b>{option.side}</b><p>{option.text}</p><strong>{option.authorName}</strong><span>{option.votes} votes · {option.votePoints} pts {option.winBonus ? "+200" : reveal.winner === "tie" ? "TIE" : ""}</span></article>)}</section>
-        <div className="waiting-banner">Your outcome: {reveal.yourOutcome.replace("_", " ")}</div>
+      <main className="player-shell game-player reveal-player mobile-arena">
+        <header className="phone-header mobile-arena-header">
+          <span className="mobile-phase-tag">
+            <span>Round {view.round} · {["", "Warm-Up", "Spicy", "No Filter"][view.round]}</span>
+            <b>Battle {reveal.index} of {reveal.count}</b>
+          </span>
+          <PlayerTimer endsAt={view.phaseEndsAt} offset={roomState.clockOffset} />
+        </header>
+        <h1 className="phone-phase mobile-battle-title">{reveal.winner === "tie" ? "Dead even." : "The room has spoken."}</h1>
+        <section className="mobile-prompt-board" aria-label="The prompt">
+          <span>Finish this</span>
+          <div className="prompt-copy phone-prompt mobile-prompt-copy">{parts[0]}<i aria-label="blank">________</i>{parts[1]}</div>
+        </section>
+        <section className="reveal-options mobile-battle-options" aria-label="Battle results">
+          {reveal.options.map(option => (
+            <article key={option.side} className={`mobile-result-card mobile-answer-${option.side.toLowerCase()} ${option.isYours ? "mine" : ""} ${option.isWinner ? "is-winner" : ""}`}>
+              <span className="mobile-answer-label"><b>{option.side}</b><strong>Answer {option.side}</strong></span>
+              <p>{option.text}</p>
+              <strong className="mobile-result-author">{option.authorName}</strong>
+              <span className="mobile-result-points">{option.votes} votes · {option.votePoints} pts {option.winBonus ? "· +200" : reveal.winner === "tie" ? "· TIE" : ""}</span>
+            </article>
+          ))}
+        </section>
+        <div className="waiting-banner mobile-vote-locked">Your outcome: {reveal.yourOutcome.replace("_", " ")}</div>
       </main>
     );
   }
