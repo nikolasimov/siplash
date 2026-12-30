@@ -1,69 +1,74 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { extractRoomId } from "@/src/lib/invites";
 
 export default function Home() {
+  const router = useRouter();
+  const [invite, setInvite] = useState("");
+  const [inviteError, setInviteError] = useState("");
+
+  const submitInvite = (event: React.FormEvent) => {
+    event.preventDefault();
+    const roomId = extractRoomId(invite);
+    if (!roomId) {
+      setInviteError("Paste the host's full invite link or full room ID. A short room code won't work.");
+      return;
+    }
+    router.push(`/join?room=${encodeURIComponent(roomId)}`);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="landing">
+      <div className="landing-splash splash-one" />
+      <div className="landing-splash splash-two" />
+      <nav className="landing-nav">
+        <div className="brand">SIPLASH</div>
+      </nav>
+
+      <section className="hero">
+        <p className="eyebrow">The fill-in-the-blank party game</p>
+        <h1>Finish the sentence. <span>Face the consequences.</span></h1>
+        <p className="hero-copy">
+          A party game for 3–8 players and one big screen. Make it funny.
+          The room votes. The unfunniest answers take the Shot List.
+        </p>
+        <div className="hero-actions">
+          <Link className="button primary" href="/host">Host a game</Link>
+          <a className="button secondary" href="#join">I have an invite</a>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </section>
+
+      <section className="how-strip">
+        <article><b>01</b><h2>Write two endings.</h2></article>
+        <article><b>02</b><h2>Vote on every battle except your own.</h2></article>
+        <article><b>03</b><h2>Earn points. Avoid the Shot List.</h2></article>
+      </section>
+
+      <section className="join-strip" id="join">
+        <form onSubmit={submitInvite}>
+          <label htmlFor="invite">Paste a full invite link or full room ID</label>
+          <input
+            id="invite"
+            value={invite}
+            onChange={(event) => {
+              setInvite(event.target.value);
+              setInviteError("");
+            }}
+            placeholder="https://.../join?room=..."
+          />
+          {inviteError && <p className="inline-error" role="alert">{inviteError}</p>}
+          <button className="button acid" type="submit">Go to game</button>
+        </form>
+      </section>
+
+      <footer>
+        <p><strong>What you need:</strong> one laptop/TV for the host and a phone for each player.</p>
+        <p>18+ · please drink responsibly · Shot, sip, or skip.</p>
+        <p>No accounts. No downloads. No database.</p>
+      </footer>
+    </main>
   );
 }
