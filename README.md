@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Siplash
 
-## Getting Started
+Siplash is a 3–8 player party game built as a fully static Next.js app. The host browser
+is the authoritative game engine and players connect directly over Trystero WebRTC.
 
-First, run the development server:
+## Run locally
+
+Requirements: Node.js 22+ and pnpm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000/host` for local UI testing. A localhost invite only resolves
+on the computer running the app; it will not open the host on a phone. For phone play, use
+the deployed HTTPS URL: plain HTTP LAN addresses are not a reliable secure context for
+WebRTC. A player on the same computer must use a separate browser profile because the
+host and player share a Trystero identity within one profile.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Test and build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm test
+pnpm lint
+pnpm build
+pnpm preview
+```
 
-## Learn More
+The build exports the app to `out/`. It contains no API routes, server actions, database,
+or runtime game server.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy to Vercel Hobby
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Import the repository as a Next.js project.
+2. Set Node.js to 22.
+3. Build with `pnpm build`.
+4. Optionally set `NEXT_PUBLIC_TRYSTERO_APP_ID` to the production app ID.
+5. Deploy the static export. Vercel has no runtime environment secrets for the game.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Architecture
 
-## Deploy on Vercel
+- The host browser owns room state, timers, prompts, answers, votes, and scoring.
+- Player messages are validated and targeted to the host.
+- Host snapshots are targeted to each individual player.
+- No answers or vote tallies are included in pre-reveal player views.
+- Closing or refreshing the host tab ends the game. Player refresh reconnects through
+  their persistent Trystero identity.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Drink characters
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The ten selectable drink characters use individual transparent PNGs bundled under
+`public/characters/`; nine are cropped from the supplied mascot sheet, and Vodka Ice
+uses the existing bundled art.
+The roster is Beer Mug, Wine Bottle, Champagne, Margarita, Whiskey Flask,
+Tequila / Mezcal, Rum Pirate, Sake / Jug, Vodka Ice, and Herbal Liqueur.
