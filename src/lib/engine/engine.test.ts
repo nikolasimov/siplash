@@ -104,14 +104,14 @@ function finishCurrentRound(state: RoomState, initialNow: number): number {
 }
 
 describe('prompt pack', () => {
-  it('contains 20 unique prompts per tier with exactly one blank each', () => {
-    expect(PROMPTS).toHaveLength(60)
+  it('contains 100 unique prompts per tier with exactly one blank each', () => {
+    expect(PROMPTS).toHaveLength(300)
     expect(() => validatePromptPack(PROMPTS)).not.toThrow()
     for (const tier of [1, 2, 3]) {
-      expect(PROMPTS.filter(prompt => prompt.tier === tier)).toHaveLength(20)
+      expect(PROMPTS.filter(prompt => prompt.tier === tier)).toHaveLength(100)
     }
-    expect(new Set(PROMPTS.map(prompt => prompt.id)).size).toBe(60)
-    expect(new Set(PROMPTS.map(prompt => prompt.text)).size).toBe(60)
+    expect(new Set(PROMPTS.map(prompt => prompt.id)).size).toBe(300)
+    expect(new Set(PROMPTS.map(prompt => prompt.text)).size).toBe(300)
     for (const prompt of PROMPTS) {
       expect((prompt.text.match(/\{blank\}/g) ?? [])).toHaveLength(1)
       expect(prompt.text.replace('{blank}', '').trim()).not.toBe('')

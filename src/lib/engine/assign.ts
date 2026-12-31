@@ -36,8 +36,8 @@ export function validatePromptPack(prompts: readonly Prompt[]): void {
     texts.add(prompt.text)
     counts.set(prompt.tier, (counts.get(prompt.tier) ?? 0) + 1)
   }
-  if ([1, 2, 3].some(tier => counts.get(tier) !== 20)) {
-    fail('prompt_configuration', 'The prompt pack must contain 20 prompts per tier')
+  if ([1, 2, 3].some(tier => counts.get(tier) !== 100)) {
+    fail('prompt_configuration', 'The prompt pack must contain 100 prompts per tier')
   }
 }
 

@@ -1,7 +1,8 @@
 # Siplash prompt pack
 
-Copy the JSON below into `data/prompts.json`. These 60 prompts are the v1 game. Do not
-replace them with generic placeholder prompts.
+The game catalog in `data/prompts.json` contains 300 original prompts: 100 for each tier.
+The 60 starter prompts below are preserved in that catalog; the rest expand the pool
+without changing the game's three-round flow.
 
 ## Prompt contract
 
@@ -15,7 +16,7 @@ interface Prompt {
 
 Rules enforced by tests:
 
-- exactly 20 prompts per tier;
+- exactly 100 prompts per tier;
 - unique IDs;
 - no duplicate prompt text;
 - exactly one `{blank}` per prompt;
@@ -53,8 +54,9 @@ Mild cringe, awkward social situations, food crimes, bad dates, terrible bosses,
 absurd hypotheticals are the sweet spot. Player answers are unmoderated in v1; the prompt
 bank is the only content the product controls.
 
-## The 60 prompts
+## The 60 starter prompts
 
+These original starter prompts remain part of the catalog:
 ```json
 [
   {
